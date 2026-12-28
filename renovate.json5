@@ -1,0 +1,79 @@
+{
+  // Renovate only opens pull requests. It never deploys: after merging, run the
+  // `redeploy` / `deploy` workflow with dry_run first, as for any other change.
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+
+  // Only look at what this repo actually uses. `github-actions` is left out on purpose:
+  // the workflow runs with GITHUB_TOKEN, which cannot edit files under .github/workflows
+  // (bump the few `uses:` lines by hand). The cadence is set by the cron of
+  // .github/workflows/renovate.yaml, not here, so manual runs are never blocked.
+  enabledManagers: ["helmfile", "custom.regex"],
+
+  automerge: false,
+  dependencyDashboard: true,
+  prConcurrentLimit: 3,
+  prHourlyLimit: 2,
+  labels: ["dependencies"],
+
+  // One minor version per pull request (the upgrade rule that worked for cert-manager)
+  // and images pinned as `<tag>@sha256:<digest>`.
+  separateMultipleMinor: true,
+  pinDigests: true,
+
+  customManagers: [
+    {
+      // Images declared as `repository:` + `tag:` inside the values of helmfile.yaml
+      // (bjw-s app-template). The tag may carry a digest: "1.38.0@sha256:...".
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)helmfile\\.yaml$/"],
+      matchStrings: [
+        "repository:\\s*(?<depName>[\\w./-]+)\\s*\\n\\s*tag:\\s*\"?(?<currentValue>[^@\"\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\"?",
+      ],
+      datasourceTemplate: "docker",
+    },
+    {
+      // Images written as `image: repo:tag` in the templated manifests (Pi-hole, Unbound, curl, busybox).
+      customType: "regex",
+      managerFilePatterns: ["/^manifests/.+\\.gotmpl$/"],
+      matchStrings: [
+        "image:\\s*(?<depName>[\\w./-]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?",
+      ],
+      datasourceTemplate: "docker",
+    },
+    {
+      // The Traefik presync hook repeats the chart version: keep it in the same pull request.
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)helmfile\\.yaml$/"],
+      matchStrings: [
+        "helm show crds traefik/traefik --version (?<currentValue>[0-9][0-9.]*)",
+      ],
+      datasourceTemplate: "helm",
+      registryUrlTemplate: "https://traefik.github.io/charts",
+      depNameTemplate: "traefik",
+    },
+  ],
+
+  packageRules: [
+    {
+      description: "Chart version and CRD hook version of Traefik travel together",
+      matchDepNames: ["traefik"],
+      groupName: "traefik chart and CRD hook",
+    },
+    {
+      description: "cert-manager 1.22 needs Kubernetes 1.34+; lift this after upgrading k3s",
+      matchDepNames: ["cert-manager"],
+      allowedVersions: "<1.22.0",
+    },
+    {
+      description: "Longhorn is upgraded by hand, one minor at a time, after a restorable backup exists",
+      matchDepNames: ["longhorn"],
+      enabled: false,
+    },
+    {
+      description: "Homebridge publishes date tags such as 2026-12-22",
+      matchPackageNames: ["homebridge/homebridge"],
+      versioning: "regex:^(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})$",
+    },
+  ],
+}
