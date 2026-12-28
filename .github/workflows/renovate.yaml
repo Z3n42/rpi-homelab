@@ -21,7 +21,7 @@ jobs:
       issues: write
     steps:
       - name: Renovate
-        uses: renovatebot/github-action@v48.0.4
+        uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
         env:
