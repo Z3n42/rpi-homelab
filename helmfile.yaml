@@ -110,7 +110,7 @@ releases:
     atomic: true
     timeout: 600
     chart: jetstack/cert-manager
-    version: "v1.20.5"
+    version: "v1.21.4"
     values:
       - crds:
           enabled: true
