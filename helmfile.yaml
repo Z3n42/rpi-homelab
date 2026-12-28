@@ -139,6 +139,13 @@ releases:
     version: "43.4.0"
     needs:
       - metallb-system/metallb-config
+    hooks:
+      - events: [presync]
+        showlogs: true
+        command: "bash"
+        args:
+          - "-c"
+          - "set -o pipefail; helm show crds traefik/traefik --version 43.4.0 | kubectl apply --server-side --force-conflicts -f -"
     values:
       - api:
           dashboard: true
