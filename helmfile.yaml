@@ -36,7 +36,7 @@ releases:
       stack: networking
     namespace: metallb-system
     chart: metallb/metallb
-    version: "0.16.1"
+    version: "0.16.2"
     hooks:
       - events: [postsync]
         showlogs: true
