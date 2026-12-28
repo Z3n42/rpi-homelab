@@ -1,9 +1,15 @@
 name: 🔄 Renovate
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '🔎 DRY RUN' || '🚀 APPLY' }} · Renovate
 
 on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only log what Renovate would do: no branches, no pull requests, no issue"
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -20,6 +26,10 @@ jobs:
       pull-requests: write
       issues: write
     steps:
+      - name: 🔎 Dry run
+        if: inputs.dry_run
+        run: echo "RENOVATE_DRY_RUN=full" >> "$GITHUB_ENV"
+
       - name: Renovate
         uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a
         with:
@@ -28,4 +38,4 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ONBOARDING: "false"
           RENOVATE_REQUIRE_CONFIG: "optional"
-          LOG_LEVEL: info
+          LOG_LEVEL: ${{ inputs.dry_run && 'debug' || 'info' }}
